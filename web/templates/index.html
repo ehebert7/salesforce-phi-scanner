@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+
+{% block title %}PHI Scanner - Dashboard{% endblock %}
+
+{% block content %}
+<div x-data="scannerApp()" x-init="init()">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">PHI Field Scanner</h1>
+        <p class="text-gray-600 mt-2">Scan Salesforce orgs for PHI fields requiring encryption under HIPAA</p>
+    </div>
+
+    <!-- New Scan Card -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">Start New Scan</h2>
+
+        <!-- Step 1: Select Org -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-2">1. Select Salesforce Org</label>
+            <div class="flex gap-4">
+                <select x-model="selectedOrg"
+                        @change="loadObjects()"
+                        class="flex-1 border border-gray-300 rounded-md px-3 py-2 focus:ring-blue-500 focus:border-blue-500">
+                    <option value="">-- Select an org --</option>
+                    <template x-for="org in orgs" :key="org.alias || org.username">
+                        <option :value="org.alias || org.username" x-text="org.alias ? `${org.alias} (${org.username})` : org.username"></option>
+                    </template>
+                </select>
+                <button @click="refreshOrgs()"
+                        class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300">
+                    Refresh
+                </button>
+            </div>
+            <p x-show="orgs.length === 0" class="text-sm text-red-600 mt-2">
+                No authenticated orgs found. Run <code class="bg-gray-100 px-1">sf org login web --alias myorg</code>
+            </p>
+        </div>
+
+        <!-- Step 2: Select Objects -->
+        <div class="mb-6" x-show="selectedOrg">
+            <label class="block text-sm font-medium text-gray-700 mb-2">2. Select Objects to Scan</label>
+            <div x-show="loadingObjects" class="text-gray-500">Loading objects...</div>
+            <div x-show="!loadingObjects && objects.length > 0">
+                <div class="flex gap-2 mb-2">
+                    <button @click="selectAllObjects()" class="text-sm text-blue-600 hover:underline">Select All</button>
+                    <span class="text-gray-400">|</span>
+                    <button @click="selectCustomObjects()" class="text-sm text-blue-600 hover:underline">Custom Only</button>
+                    <span class="text-gray-400">|</span>
+                    <button @click="clearObjects()" class="text-sm text-blue-600 hover:underline">Clear</button>
+                </div>
+                <div class="max-h-64 overflow-y-auto border border-gray-200 rounded-md p-2">
+                    <template x-for="obj in objects" :key="obj.api_name">
+                        <label class="flex items-center gap-2 p-1 hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox"
+                                   :value="obj.api_name"
+                                   x-model="selectedObjects"
+                                   class="rounded text-blue-600">
+                            <span x-text="obj.api_name" :class="obj.is_custom ? 'font-medium' : 'text-gray-600'"></span>
+                            <span x-show="obj.is_custom" class="text-xs bg-blue-100 text-blue-800 px-1 rounded">Custom</span>
+                        </label>
+                    </template>
+                </div>
+                <p class="text-sm text-gray-500 mt-1" x-text="`${selectedObjects.length} objects selected`"></p>
+            </div>
+        </div>
+
+        <!-- Step 3: Options -->
+        <div class="mb-6" x-show="selectedOrg">
+            <label class="block text-sm font-medium text-gray-700 mb-2">3. Scan Options</label>
+            <div class="space-y-3">
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" x-model="options.sampleData" class="rounded text-blue-600">
+                    <span>Sample field data (recommended)</span>
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" x-model="options.checkEncryption" class="rounded text-blue-600">
+                    <span>Check encryption status (gap analysis)</span>
+                </label>
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-gray-600">Output format:</span>
+                    <select x-model="options.outputFormat" class="border border-gray-300 rounded px-2 py-1 text-sm">
+                        <option value="excel">Excel (.xlsx)</option>
+                        <option value="csv">CSV</option>
+                        <option value="json">JSON</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Start Button -->
+        <div x-show="selectedOrg && selectedObjects.length > 0">
+            <button @click="startScan()"
+                    :disabled="scanning"
+                    class="w-full bg-blue-600 text-white py-3 rounded-md font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                <span x-show="!scanning">Start Scan</span>
+                <span x-show="scanning">Scanning...</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Progress Card -->
+    <div x-show="scanning || currentScan" class="bg-white rounded-lg shadow-md p-6 mb-8">
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">Scan Progress</h2>
+
+        <div x-show="currentScan">
+            <div class="mb-4">
+                <div class="flex justify-between text-sm text-gray-600 mb-1">
+                    <span x-text="currentScan?.message || 'Initializing...'"></span>
+                    <span x-text="`${Math.round(currentScan?.progress_percent || 0)}%`"></span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div class="bg-blue-600 h-2 rounded-full progress-bar"
+                         :style="`width: ${currentScan?.progress_percent || 0}%`"></div>
+                </div>
+            </div>
+
+            <div class="text-sm text-gray-500">
+                <span x-show="currentScan?.current_object">
+                    Current: <span x-text="currentScan?.current_object" class="font-medium"></span>
+                </span>
+                <span x-show="currentScan?.objects_completed">
+                    (<span x-text="currentScan?.objects_completed"></span> / <span x-text="currentScan?.total_objects"></span> objects)
+                </span>
+            </div>
+
+            <!-- Status Badge -->
+            <div class="mt-4">
+                <span x-show="currentScan?.status === 'completed'"
+                      class="inline-flex items-center px-3 py-1 bg-green-100 text-green-800 rounded-full">
+                    <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                    </svg>
+                    Complete
+                </span>
+                <span x-show="currentScan?.status === 'failed'"
+                      class="inline-flex items-center px-3 py-1 bg-red-100 text-red-800 rounded-full">
+                    Error
+                </span>
+            </div>
+
+            <!-- Download Button -->
+            <div x-show="currentScan?.status === 'completed'" class="mt-4">
+                <a :href="`/api/scans/${currentScan?.scan_id}/download`"
+                   class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    Download Report
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Scans -->
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">Recent Scans</h2>
+
+        <div x-show="recentScans.length === 0" class="text-gray-500 text-center py-8">
+            No scans yet. Start your first scan above.
+        </div>
+
+        <div x-show="recentScans.length > 0" class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b">
+                        <th class="text-left py-2 px-3 text-sm text-gray-600">Org</th>
+                        <th class="text-left py-2 px-3 text-sm text-gray-600">Started</th>
+                        <th class="text-left py-2 px-3 text-sm text-gray-600">Status</th>
+                        <th class="text-left py-2 px-3 text-sm text-gray-600">Fields</th>
+                        <th class="text-left py-2 px-3 text-sm text-gray-600">PHI Found</th>
+                        <th class="text-left py-2 px-3 text-sm text-gray-600">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template x-for="scan in recentScans" :key="scan.scan_id">
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="py-2 px-3" x-text="scan.org_name || scan.org_alias"></td>
+                            <td class="py-2 px-3 text-sm text-gray-600" x-text="formatDate(scan.started_at)"></td>
+                            <td class="py-2 px-3">
+                                <span :class="{
+                                    'bg-green-100 text-green-800': scan.status === 'completed',
+                                    'bg-blue-100 text-blue-800': scan.status === 'running',
+                                    'bg-red-100 text-red-800': scan.status === 'failed',
+                                    'bg-gray-100 text-gray-800': scan.status === 'pending'
+                                }" class="text-xs px-2 py-1 rounded-full" x-text="scan.status"></span>
+                            </td>
+                            <td class="py-2 px-3" x-text="scan.total_fields"></td>
+                            <td class="py-2 px-3">
+                                <span class="text-red-600 font-medium" x-text="scan.high_risk_fields"></span> high,
+                                <span class="text-orange-600" x-text="scan.medium_risk_fields"></span> med
+                            </td>
+                            <td class="py-2 px-3">
+                                <a x-show="scan.status === 'completed'"
+                                   :href="`/api/scans/${scan.scan_id}/download`"
+                                   class="text-blue-600 hover:underline text-sm">Download</a>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function scannerApp() {
+    return {
+        orgs: [],
+        selectedOrg: '',
+        objects: [],
+        selectedObjects: [],
+        loadingObjects: false,
+        scanning: false,
+        currentScan: null,
+        recentScans: [],
+        ws: null,
+        options: {
+            sampleData: true,
+            checkEncryption: false,
+            outputFormat: 'excel'
+        },
+
+        async init() {
+            await this.refreshOrgs();
+            await this.loadRecentScans();
+        },
+
+        async refreshOrgs() {
+            try {
+                const resp = await fetch('/api/orgs');
+                this.orgs = await resp.json();
+            } catch (e) {
+                console.error('Failed to load orgs:', e);
+            }
+        },
+
+        async loadObjects() {
+            if (!this.selectedOrg) return;
+
+            this.loadingObjects = true;
+            this.objects = [];
+            this.selectedObjects = [];
+
+            try {
+                const resp = await fetch(`/api/orgs/${this.selectedOrg}/objects`);
+                this.objects = await resp.json();
+                // Pre-select custom objects
+                this.selectCustomObjects();
+            } catch (e) {
+                console.error('Failed to load objects:', e);
+            } finally {
+                this.loadingObjects = false;
+            }
+        },
+
+        selectAllObjects() {
+            this.selectedObjects = this.objects.map(o => o.api_name);
+        },
+
+        selectCustomObjects() {
+            this.selectedObjects = this.objects.filter(o => o.is_custom).map(o => o.api_name);
+        },
+
+        clearObjects() {
+            this.selectedObjects = [];
+        },
+
+        async startScan() {
+            this.scanning = true;
+
+            try {
+                const resp = await fetch('/api/scans', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        org_alias: this.selectedOrg,
+                        objects: this.selectedObjects,
+                        output_format: this.options.outputFormat,
+                        check_encryption: this.options.checkEncryption,
+                        sample_data: this.options.sampleData
+                    })
+                });
+
+                const scan = await resp.json();
+                this.currentScan = { scan_id: scan.scan_id, status: 'pending', progress_percent: 0 };
+
+                // Connect WebSocket for progress
+                this.connectWebSocket(scan.scan_id);
+
+            } catch (e) {
+                console.error('Failed to start scan:', e);
+                this.scanning = false;
+            }
+        },
+
+        connectWebSocket(scanId) {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            this.ws = new WebSocket(`${protocol}//${window.location.host}/ws/scans/${scanId}`);
+
+            this.ws.onmessage = (event) => {
+                const progress = JSON.parse(event.data);
+                this.currentScan = progress;
+
+                if (progress.status === 'completed' || progress.status === 'failed') {
+                    this.scanning = false;
+                    this.loadRecentScans();
+                    if (this.ws) {
+                        this.ws.close();
+                    }
+                }
+            };
+
+            this.ws.onerror = (e) => {
+                console.error('WebSocket error:', e);
+            };
+        },
+
+        async loadRecentScans() {
+            try {
+                const resp = await fetch('/api/scans?limit=10');
+                this.recentScans = await resp.json();
+            } catch (e) {
+                console.error('Failed to load recent scans:', e);
+            }
+        },
+
+        formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleString();
+        }
+    }
+}
+</script>
+{% endblock %}

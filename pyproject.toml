@@ -1,0 +1,76 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phi-scanner"
+version = "1.1.1"
+description = "Salesforce PHI Field Detection Tool - Scan orgs for HIPAA-sensitive fields requiring Shield Platform Encryption"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [
+    {name = "Cloud Beacon Consulting", email = "info@cloudbeacon.com"}
+]
+keywords = ["salesforce", "phi", "hipaa", "encryption", "compliance", "audit", "healthcare"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Healthcare Industry",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.28.0",
+    "openpyxl>=3.0.10",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+web = [
+    "fastapi>=0.104.0",
+    "uvicorn>=0.24.0",
+    "jinja2>=3.1.0",
+    "python-multipart>=0.0.6",
+    "websockets>=12.0",
+    "pydantic>=2.0.0",
+]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+]
+all = ["phi-scanner[web,dev]"]
+
+[project.scripts]
+phi-scanner = "main:main"
+
+[project.urls]
+Homepage = "https://github.com/cloudbeacon/phi-scanner"
+Documentation = "https://github.com/cloudbeacon/phi-scanner#readme"
+Repository = "https://github.com/cloudbeacon/phi-scanner.git"
+Issues = "https://github.com/cloudbeacon/phi-scanner/issues"
+
+[tool.setuptools]
+packages = ["scanner", "web"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+"*" = ["*.json", "*.yaml", "*.html", "*.css", "*.js"]
+
+[tool.black]
+line-length = 100
+target-version = ['py39', 'py310', 'py311', 'py312']
+
+[tool.ruff]
+line-length = 100
+select = ["E", "F", "W", "I", "N"]
+ignore = ["E501"]

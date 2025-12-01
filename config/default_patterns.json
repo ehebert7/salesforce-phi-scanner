@@ -1,0 +1,100 @@
+{
+  "tier1_high": [
+    "SSN|Social.*Security",
+    "Birth.*Date|DOB|Date.*Birth",
+    "Medical|Health|Clinical",
+    "Diagnosis|Treatment|Medication|Prescription",
+    "Insurance|Policy|Claim|Coverage",
+    "Hospital|Doctor|Physician|Provider",
+    "Surgery|Procedure|Operation",
+    "Pregnancy|Abortion|Reproductive",
+    "Genetic|Hereditary|Family.*Medical",
+    "HIV|AIDS|Hepatitis|STD|STI",
+    "Mental.*Health|Psychiatric|Psychology",
+    "Disability|Handicap",
+    "Blood.*Type|Allergy|Allergies",
+    "Immunization|Vaccine|Vaccination"
+  ],
+  "tier2_medium": [
+    "Phone|Mobile|Fax|Cell",
+    "Email|E-mail",
+    "Address|Street|City|State|Zip|Postal|Country",
+    "Name|First|Last|Middle|Maiden",
+    "Emergency.*Contact",
+    "Spouse|Partner|Husband|Wife",
+    "Account.*Number|Member.*ID|Patient.*ID",
+    "License|Passport|Visa",
+    "Race|Ethnicity|Religion|Nationality",
+    "Beneficiary|Dependent",
+    "Employer|Occupation|Job"
+  ],
+  "tier3_low": [
+    "Description|Notes|Comments|Text|Details|Summary|Narrative",
+    "History|Record|Log",
+    "Contact|Person",
+    "Payment|Amount|Balance|Fee|Cost|Price",
+    "Status|Stage|Phase",
+    "Reason|Cause|Result"
+  ],
+  "masking_rules": {
+    "ssn": {
+      "pattern": "SSN|Social.*Security",
+      "mask": "XXX-XX-{last4}",
+      "description": "Social Security Number - mask all but last 4 digits"
+    },
+    "phone": {
+      "pattern": "Phone|Mobile|Fax|Cell",
+      "mask": "XXX-XXX-{last4}",
+      "description": "Phone numbers - mask all but last 4 digits"
+    },
+    "email": {
+      "pattern": "Email|E-mail",
+      "mask": "***@{domain}",
+      "description": "Email addresses - hide username, show domain"
+    },
+    "date": {
+      "pattern": "Date|DOB|Birth",
+      "mask": "MM/DD/YYYY",
+      "description": "Dates - replace with format placeholder"
+    },
+    "medical": {
+      "pattern": "Medical|Health|Diagnosis|Treatment|Clinical",
+      "mask": "[Medical Data - {length} chars]",
+      "description": "Medical data - show only character count"
+    },
+    "address": {
+      "pattern": "Address|Street",
+      "mask": "[Address - {length} chars]",
+      "description": "Address data - show only character count"
+    },
+    "insurance": {
+      "pattern": "Insurance|Policy|Claim",
+      "mask": "[Insurance Info - {length} chars]",
+      "description": "Insurance data - show only character count"
+    }
+  },
+  "encryption_recommendations": {
+    "deterministic": [
+      "SSN",
+      "ID",
+      "Number",
+      "Date",
+      "DOB",
+      "Phone",
+      "Email",
+      "Account"
+    ],
+    "probabilistic": [
+      "Medical",
+      "Health",
+      "Diagnosis",
+      "Treatment",
+      "Notes",
+      "Description",
+      "Comments",
+      "History",
+      "Address",
+      "Street"
+    ]
+  }
+}

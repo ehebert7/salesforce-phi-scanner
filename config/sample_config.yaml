@@ -1,0 +1,54 @@
+# PHI Scanner Configuration
+# Copy this file and customize for your org
+
+# Salesforce Connection
+# Uses SF CLI authentication - no credentials stored here
+org_alias: myorg  # SF CLI org alias (run 'sf org list' to see available)
+api_version: v62.0
+
+# Scan Mode
+# - "full": API-based scan with data sampling (requires org connection)
+# - "metadata-only": Scan local force-app folder only (no API calls)
+# - "hybrid": Local metadata + API data sampling
+mode: full
+
+# Source path for local metadata (required for metadata-only and hybrid modes)
+# source_path: ./force-app
+
+# Organization name for report header
+org_name: My Salesforce Org
+
+# Object Selection
+# Leave empty to auto-select custom objects + standard objects
+# Or specify exact objects to scan
+objects: []
+  # - Account
+  # - Contact
+  # - Lead
+  # - Opportunity
+  # - My_Custom_Object__c
+
+# Objects to exclude from scanning
+exclude_objects:
+  - ApexClass
+  - ApexTrigger
+  - StaticResource
+  - ContentVersion
+  - Attachment
+  - Document
+  - EmailMessage
+  - FeedItem
+  - FeedComment
+
+# Data Sampling Settings
+sample_limit: 5  # Records to sample per field
+query_timeout: 30  # Seconds per query
+rate_limit_delay: 0.1  # Seconds between API calls
+max_fields_per_object: 500  # Safety limit
+
+# Output Settings
+output_format: excel  # excel, csv, or json
+# output_path: ./reports/phi-audit.xlsx  # Optional: auto-generated if not set
+
+# Custom patterns file (optional - uses built-in patterns if not set)
+# patterns_file: ./config/custom_patterns.json

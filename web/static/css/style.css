@@ -1,0 +1,87 @@
+/* PHI Scanner Custom Styles */
+
+/* Progress bar animation */
+.progress-bar {
+    transition: width 0.3s ease-in-out;
+}
+
+/* Table styles */
+table {
+    border-collapse: collapse;
+}
+
+/* Card hover effects */
+.card-hover:hover {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+/* Risk tier badges */
+.risk-high {
+    background-color: #FEE2E2;
+    color: #991B1B;
+}
+
+.risk-medium {
+    background-color: #FEF3C7;
+    color: #92400E;
+}
+
+.risk-low {
+    background-color: #FEF9C3;
+    color: #854D0E;
+}
+
+.risk-none {
+    background-color: #D1FAE5;
+    color: #065F46;
+}
+
+/* Gap indicator */
+.gap-indicator {
+    background-color: #DC2626;
+    color: white;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+}
+
+/* Scrollbar styling */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+/* Loading spinner */
+.spinner {
+    border: 3px solid #f3f3f3;
+    border-top: 3px solid #3B82F6;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
